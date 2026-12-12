@@ -1,3 +1,4 @@
+import {sites} from "@/lib/telejka/sites";
 import {commentGif} from "@/lib/telejka/comment-gif";
 import {noteDatabaseFailure} from '@/lib/telejka/db';
 import {chatListRevision,messageRevision} from '@/lib/telejka/sync-revision';
@@ -188,6 +189,7 @@ async function handle(
         can_manage_verification: await canManageVerification(user.id),
       });
     }
+    if(path[0]==="sites" && path[1]==="public" && req.method==="GET") return sites(req,path,input,"");
     const user = await currentUser(route === "me");
     if (!user) throw new ApiError(401, "Войдите в аккаунт.");
     await rateLimit(
@@ -195,6 +197,7 @@ async function handle(
       path[0] === "uploads" ? 1200 : writing ? 120 : 360,
       60,
     );
+    if(path[0]==="sites") return sites(req,path,input,user.id);
     const community = await communityApi(req, path, input, user.id);
     if (community) return community;
     const feature = await featureApi(req, path, input, user.id);
