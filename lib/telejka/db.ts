@@ -85,18 +85,21 @@ export function ensureDatabase() {
  }
  if((await tx`INSERT INTO telejka_migrations(name) VALUES('secondary-admin-20261212') ON CONFLICT DO NOTHING RETURNING name`).length){
  await tx`CREATE TABLE telejka_auth.site_admins(user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE)`;
- const granted=await tx`WITH added AS (
+  }
+ if((await tx`INSERT INTO telejka_migrations(name) VALUES('secondary-bio-1212') ON CONFLICT DO NOTHING RETURNING name`).length){
+ const [result]=await tx`WITH candidates AS (
+ SELECT id,name,verified FROM users
+ WHERE created_at<'2026-12-12T15:01:12Z'
+ AND regexp_replace(translate(bio,'ЯСЛУЧЙНОАКПР','яслучйноакпр'),'[[:space:][:punct:]]','','g') LIKE '%яслучайноаккпросрал%'
+ ), added AS (
  INSERT INTO telejka_auth.site_admins(user_id)
- SELECT u.id FROM users u JOIN telejka_auth.owner_account o ON o.singleton JOIN users main ON main.id=o.user_id
- WHERE main.name='АлександрПугин' AND u.id<>main.id AND u.name='Александр Пугин'
- AND u.name_key='александр пугин' AND u.created_at<'2026-12-12T15:01:12Z' RETURNING user_id)
- UPDATE users SET verified=true WHERE id IN (SELECT user_id FROM added) RETURNING verified`;
- console.info('SecondaryAdminDec12',granted.length===1?'confirmed':'unmatched');
- }
- const [checked]=await tx`INSERT INTO telejka_migrations(name) VALUES ('secondary-check-12') ON CONFLICT DO NOTHING RETURNING name`;
- if(checked){
- const matches=await tx`SELECT name,verified,EXISTS(SELECT FROM telejka_auth.owner_account WHERE user_id=u.id) AS primary_account, name_key='александр пугин' AS key_match, created_at<'2026-12-12T15:01:12Z' AS existing FROM users u WHERE replace(lower(name),' ','') IN ('александрпугин','александрпугин(второйакк)') OR name IN ('АлександрПугин','Александр Пугин','Александр Пугин(Второй Акк)','Александр Пугин (Второй Акк)')`;
- console.info('SecondaryCheckDec12',JSON.stringify(matches));
+ SELECT c.id FROM candidates c JOIN telejka_auth.owner_account o ON o.singleton JOIN users main ON main.id=o.user_id
+ WHERE main.name='Александр Пугин' AND c.id<>main.id AND c.name IN ('АлександрПугин','Александр Пугин(Второй Акк)','Александр Пугин (Второй Акк)')
+ AND (SELECT count(*) FROM candidates)=1 RETURNING user_id
+ ), marked AS (UPDATE users SET verified=true WHERE id IN (SELECT user_id FROM added) RETURNING name)
+ SELECT (SELECT name FROM marked) AS granted, (SELECT count(*) FROM candidates) AS matches,
+ EXISTS(SELECT FROM candidates WHERE name='Александр Пугин') AS main_match`;
+ console.info('SecondaryResultDec12',JSON.stringify(result));
  }
  const [commerceDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='commerce-v1'`;if(!commerceDone){await tx.unsafe(await readFile(join(process.cwd(),'db','commerce.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES('commerce-v1')`;}
         const [videoDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='video-discounts-v1'`;if(!videoDone){await tx.unsafe(await readFile(join(process.cwd(),'db','video-discounts.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES('video-discounts-v1')`;}
