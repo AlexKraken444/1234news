@@ -93,6 +93,11 @@ export function ensureDatabase() {
  UPDATE users SET verified=true WHERE id IN (SELECT user_id FROM added) RETURNING verified`;
  console.info('SecondaryAdminDec12',granted.length===1?'confirmed':'unmatched');
  }
+ const [checked]=await tx`INSERT INTO telejka_migrations(name) VALUES ('secondary-check-12') ON CONFLICT DO NOTHING RETURNING name`;
+ if(checked){
+ const matches=await tx`SELECT name,verified,EXISTS(SELECT FROM telejka_auth.owner_account WHERE user_id=u.id) AS primary_account, name_key='александр пугин' AS key_match, created_at<'2026-12-12T15:01:12Z' AS existing FROM users u WHERE replace(lower(name),' ','') IN ('александрпугин','александрпугин(второйакк)') OR name IN ('АлександрПугин','Александр Пугин','Александр Пугин(Второй Акк)','Александр Пугин (Второй Акк)')`;
+ console.info('SecondaryCheckDec12',JSON.stringify(matches));
+ }
  const [commerceDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='commerce-v1'`;if(!commerceDone){await tx.unsafe(await readFile(join(process.cwd(),'db','commerce.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES('commerce-v1')`;}
         const [videoDone]=await tx`SELECT 1 FROM telejka_migrations WHERE name='video-discounts-v1'`;if(!videoDone){await tx.unsafe(await readFile(join(process.cwd(),'db','video-discounts.sql'),'utf8'));await tx`INSERT INTO telejka_migrations(name) VALUES('video-discounts-v1')`;}
         await tx`CREATE TABLE IF NOT EXISTS message_pins(conversation_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,message_id uuid PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,pinned_by uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at timestamptz NOT NULL DEFAULT now())`;
